@@ -1,6 +1,6 @@
 # external ip address search script (in case of double-nat)
 # tested on ROS 6.49.19 & 7.20.4
-# updated 2025/12/08
+# updated 2026/12/01
 
 :do {
   # search of interface-list gateway
@@ -40,6 +40,18 @@
           :return [[:parse ":return $content"]]}
       } else={:put "No response received"}}
     :return "Unknown"}
+    
+  # check for a private IP
+  :local SuitableIP do={
+    :if ([:len $1]=0) do={:return false}
+    :if ($1~"0.0.0.0") do={:return false}
+    :if ($1~"^10\\.") do={:return false}
+    :if ($1~"^192\\.168\\.") do={:return false}
+    :local secondOctet [:pick $1 4 [:find $1 "." 4]]
+    :if ($1~"^172\\.") do={:local secNum [:tonum $secondOctet]; :if ($secNum>=16 && $secNum<=31) do={:return false}}
+    :if ($1~"^127\\.") do={:return false}
+    :if ($1~"Unknown") do={:return false}
+    :return true}
 
   # main body
   :put "Start of external ip address search script on router: '$[/system identity get name]'"
@@ -51,8 +63,6 @@
     :put "Gateway interface: '$ifcWAN' with comment: '$remark'"
     :if ([:len $currIP]!=0) do={
       :set $currIP [:pick $currIP 0 [:find $currIP "/"]]
-      :if ($currIP~"192.168([.](25[0-5]|2[0-4][0-9]|[0-1]?[0-9][0-9]?)){2}" or \
-        $currIP~"10([.](25[0-5]|2[0-4][0-9]|[0-1]?[0-9][0-9]?)){3}") do={
-          :put "IP '$currIP' is private"; :set $currIP [$ExtIP]}}; # private adresses: 192.168.0.0/16 or 10.0.0.0/8
+      :if (![$SuitableIP $currIP]) do={:put "IP '$currIP' is not suitable"; :set $currIP [$ExtIP]}; }
     :put "External IP: '$currIP'"} else={:put "External IPv4-address & gateway not found!"}
 }
